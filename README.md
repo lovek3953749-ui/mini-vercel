@@ -19,6 +19,7 @@ GitHub repo ka link do, React (Vite) site build ho aur URL mile.
 
 ## Data
 **Project:** name, repoUrl, createdAt
+
 **Deployment:** projectId, status, logs, url, createdAt
 
 ## APIs
