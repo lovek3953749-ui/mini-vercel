@@ -1,23 +1,5 @@
 import express from "express";
-import mongoose from "mongoose";
-import { spawn } from "node:child_process";
-
-await mongoose.connect("mongodb://127.0.0.1:27017/minivercel");
-
-const Project = mongoose.model("Project", new mongoose.Schema(
-  { name: { type: String, required: true }, repoUrl: { type: String, required: true } },
-  { timestamps: true }
-));
-const Deployment = mongoose.model("Deployment", new mongoose.Schema(
-  {
-    projectId: { type: mongoose.Schema.Types.ObjectId, ref: "Project" },
-    status: String, logs: { type: String, default: "" }, url: String, dist: String,
-  },
-  { timestamps: true }
-));
-
-// Server restart par adhoore builds ko failed karo
-await Deployment.updateMany({ status: "building" }, { status: "failed" });
+import { Project, Deployment, mongoose, buildQueue } from "./shared.mjs";
 
 const app = express();
 app.use(express.json());
@@ -45,24 +27,8 @@ app.post("/projects/:id/deploy", async (req, res) => {
   const project = await find(Project, req.params.id);
   if (!project) return res.status(404).json({ error: "Project nahi mila" });
 
-  const dep = await Deployment.create({ projectId: project._id, status: "building" });
-  const child = spawn("node", ["worker/build.mjs", project.repoUrl], {
-    env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
-  });
-  let logs = "";
-  const addLog = (data) => (logs += data);
-  child.stdout.on("data", addLog);
-  child.stderr.on("data", addLog);
-  child.on("close", async (code) => {
-    const ok = code === 0;
-    await Deployment.findByIdAndUpdate(dep._id, {
-      logs,
-      status: ok ? "ready" : "failed",
-      dist: ok ? logs.match(/npx serve -s "(.+)"/)?.[1] : undefined,
-      url: ok ? `http://${dep.id}.localhost:4000` : undefined,
-    });
-  });
-
+  const dep = await Deployment.create({ projectId: project._id, status: "queued" });
+  await buildQueue.add("build", { deploymentId: dep.id, repoUrl: project.repoUrl });
   res.status(202).json({ id: dep.id, status: dep.status });
 });
 

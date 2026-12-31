@@ -19,7 +19,9 @@
   },
   "homepage": "https://github.com/lovek3953749-ui/mini-vercel#readme",
   "dependencies": {
+    "bullmq": "^6.9.11",
     "express": "^5.3.0",
+    "ioredis": "^6.2.0",
     "mongoose": "^9.14.2"
   }
 }
